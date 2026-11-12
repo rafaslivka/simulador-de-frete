@@ -22,12 +22,7 @@ export const FREIGHT_CARRIERS = [
 ] as const;
 
 export type FreightCarrier = (typeof FREIGHT_CARRIERS)[number];
-
-export type ShipmentType =
-  | "PRODUTO"
-  | "PECAS"
-  | "MISTO"
-  | "NÃO IDENTIFICADO";
+export type ShipmentType = "PRODUTO" | "PECAS" | "MISTO" | "NÃO IDENTIFICADO";
 
 export type FreightCarrierQuote = {
   carrier: FreightCarrier;
@@ -47,10 +42,7 @@ export type CalculatedFreightShipment = {
   cubicVolumeM3: number;
   missingWeightItems: number;
   missingCubageItems: number;
-  currentCarrier:
-    | FreightCarrier
-    | "MÚLTIPLAS"
-    | "NÃO IDENTIFICADA";
+  currentCarrier: FreightCarrier | "MÚLTIPLAS" | "NÃO IDENTIFICADA";
   currentCost: number | null;
   bestCarrier: FreightCarrier | null;
   bestCost: number | null;
@@ -117,10 +109,7 @@ function normalizeMaterialWithoutLeadingZeros(value: unknown): string {
   return normalizeMaterial(value).replace(/^0+(?=\d)/, "");
 }
 
-function cellText(
-  row: SpreadsheetCell[],
-  columnIndex: number,
-): string {
+function cellText(row: SpreadsheetCell[], columnIndex: number): string {
   return String(row[columnIndex] ?? "").trim();
 }
 
@@ -129,18 +118,10 @@ function parseNumber(value: unknown): number | null {
     return Number.isFinite(value) ? value : null;
   }
 
-  if (typeof value !== "string") {
-    return null;
-  }
+  if (typeof value !== "string") return null;
 
-  let normalized = value
-    .trim()
-    .replace(/R\$/gi, "")
-    .replace(/\s/g, "");
-
-  if (!normalized) {
-    return null;
-  }
+  let normalized = value.trim().replace(/R\$/gi, "").replace(/\s/g, "");
+  if (!normalized) return null;
 
   const hasComma = normalized.includes(",");
   const hasDot = normalized.includes(".");
@@ -152,66 +133,38 @@ function parseNumber(value: unknown): number | null {
   }
 
   const parsed = Number(normalized);
-
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 function parsePercent(value: unknown, fallback: number): number {
-  const containsPercent =
-    typeof value === "string" && value.includes("%");
-
+  const containsPercent = typeof value === "string" && value.includes("%");
   const valueToParse =
-    typeof value === "string"
-      ? value.trim().replace(/%\s*$/, "").trim()
-      : value;
-
+    typeof value === "string" ? value.trim().replace(/%\s*$/, "").trim() : value;
   const parsed = parseNumber(valueToParse);
 
-  if (parsed === null) {
-    return fallback;
-  }
+  if (parsed === null) return fallback;
 
-  const percent =
-    containsPercent || parsed > 1
-      ? parsed / 100
-      : parsed;
-
-  return percent >= 0 && percent <= 1
-    ? percent
-    : fallback;
+  const percent = containsPercent || parsed > 1 ? parsed / 100 : parsed;
+  return percent >= 0 && percent <= 1 ? percent : fallback;
 }
 
 function roundMoney(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
+  if (!Number.isFinite(value)) return 0;
 
   const sign = value < 0 ? -1 : 1;
-
-  return (
-    sign *
-    Math.round((Math.abs(value) + Number.EPSILON) * 100) /
-    100
-  );
+  return sign * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100;
 }
 
 function ceilHundreds(weightKg: number): number {
   return Math.max(1, Math.ceil(weightKg / 100));
 }
 
-function getMainRows(
-  rows: SpreadsheetCell[][],
-): SpreadsheetCell[][] {
-  const markerIndex = rows.findIndex(
-    (row) => row[0] === AUXILIARY_SHEET_MARKER,
-  );
-
+function getMainRows(rows: SpreadsheetCell[][]): SpreadsheetCell[][] {
+  const markerIndex = rows.findIndex((row) => row[0] === AUXILIARY_SHEET_MARKER);
   return markerIndex >= 0 ? rows.slice(0, markerIndex) : rows;
 }
 
-function buildDatasetMap(
-  datasets: FreightDatasetVersion[],
-): DatasetMap {
+function buildDatasetMap(datasets: FreightDatasetVersion[]): DatasetMap {
   const map: DatasetMap = new Map();
 
   for (const dataset of datasets) {
@@ -229,42 +182,25 @@ function findHeaderIndex(
 ): number {
   return rows.findIndex((row) => {
     const cells = row.map(normalizeText);
-
-    return requiredHeaders.every((header) =>
-      cells.includes(header),
-    );
+    return requiredHeaders.every((header) => cells.includes(header));
   });
 }
 
-function findColumn(
-  row: SpreadsheetCell[],
-  searchTerms: string[],
-): number {
+function findColumn(row: SpreadsheetCell[], searchTerms: string[]): number {
   return row.findIndex((cell) => {
     const normalized = normalizeText(cell);
-
-    return searchTerms.some((term) =>
-      normalized.includes(term),
-    );
+    return searchTerms.some((term) => normalized.includes(term));
   });
 }
 
-function findRouteTable(
-  rows: SpreadsheetCell[][],
-): RouteTable | null {
+function findRouteTable(rows: SpreadsheetCell[][]): RouteTable | null {
   const headerIndex = findHeaderIndex(rows, ["UF", "DESTINO"]);
-
-  if (headerIndex < 0) {
-    return null;
-  }
+  if (headerIndex < 0) return null;
 
   const headerRow = rows[headerIndex];
   const ufColumn = findColumn(headerRow, ["UF"]);
   const destinationColumn = findColumn(headerRow, ["DESTINO"]);
-
-  if (ufColumn < 0 || destinationColumn < 0) {
-    return null;
-  }
+  if (ufColumn < 0 || destinationColumn < 0) return null;
 
   return {
     rows,
@@ -284,32 +220,18 @@ function findRoute(
   const targetUf = uf.trim().toUpperCase();
   const targetDestination = normalizeText(destination);
 
-  for (
-    let rowIndex = table.dataStartIndex;
-    rowIndex < table.rows.length;
-    rowIndex += 1
-  ) {
+  for (let rowIndex = table.dataStartIndex; rowIndex < table.rows.length; rowIndex += 1) {
     const row = table.rows[rowIndex] ?? [];
     const currentText = normalizeText(row.join(" "));
 
-    if (currentText.includes("GENERALIDADES")) {
-      break;
-    }
+    if (currentText.includes("GENERALIDADES")) break;
 
     const rowUf = cellText(row, table.ufColumn).toUpperCase();
+    if (rowUf && rowUf.length <= 3) currentUf = rowUf;
 
-    if (rowUf && rowUf.length <= 3) {
-      currentUf = rowUf;
-    }
+    const rowDestination = normalizeText(row[table.destinationColumn]);
 
-    const rowDestination = normalizeText(
-      row[table.destinationColumn],
-    );
-
-    if (
-      currentUf === targetUf &&
-      rowDestination === targetDestination
-    ) {
+    if (currentUf === targetUf && rowDestination === targetDestination) {
       return { rowIndex, row };
     }
   }
@@ -321,54 +243,32 @@ function findWeightBand(
   bandRow: SpreadsheetCell[],
   chargedWeight: number,
 ): WeightBand | null {
-  for (
-    let columnIndex = 0;
-    columnIndex < bandRow.length;
-    columnIndex += 1
-  ) {
+  for (let columnIndex = 0; columnIndex < bandRow.length; columnIndex += 1) {
     const label = String(bandRow[columnIndex] ?? "");
     const normalizedLabel = normalizeText(label);
 
-    if (!normalizedLabel.includes("KG")) {
-      continue;
-    }
+    if (!normalizedLabel.includes("KG")) continue;
 
     const numbers = label.match(/\d+(?:[.,]\d+)?/g) ?? [];
-
     const values = numbers
       .map((number) => parseNumber(number))
       .filter((number): number is number => number !== null);
 
-    if (values.length === 0) {
-      continue;
-    }
+    if (values.length === 0) continue;
 
     if (normalizedLabel.includes("ACIMA")) {
       const limit = values[0];
-
       if (limit !== undefined && chargedWeight > limit) {
-        return {
-          columnIndex,
-          isPerKgRate: true,
-        };
+        return { columnIndex, isPerKgRate: true };
       }
-
       continue;
     }
 
     if (normalizedLabel.includes("ATE")) {
       const upperLimit = values[values.length - 1];
-
-      if (
-        upperLimit !== undefined &&
-        chargedWeight <= upperLimit
-      ) {
-        return {
-          columnIndex,
-          isPerKgRate: false,
-        };
+      if (upperLimit !== undefined && chargedWeight <= upperLimit) {
+        return { columnIndex, isPerKgRate: false };
       }
-
       continue;
     }
 
@@ -382,22 +282,12 @@ function findWeightBand(
         chargedWeight >= lowerLimit &&
         chargedWeight <= upperLimit
       ) {
-        return {
-          columnIndex,
-          isPerKgRate: false,
-        };
+        return { columnIndex, isPerKgRate: false };
       }
     } else {
       const upperLimit = values[0];
-
-      if (
-        upperLimit !== undefined &&
-        chargedWeight <= upperLimit
-      ) {
-        return {
-          columnIndex,
-          isPerKgRate: false,
-        };
+      if (upperLimit !== undefined && chargedWeight <= upperLimit) {
+        return { columnIndex, isPerKgRate: false };
       }
     }
   }
@@ -405,39 +295,26 @@ function findWeightBand(
   return null;
 }
 
-// Usado apenas para explicar por que não existe faixa aplicável.
-// Não altera o peso nem aplica automaticamente a primeira tarifa.
-function findLowestWeightBandLimit(
-  bandRow: SpreadsheetCell[],
-): number | null {
+function findLowestWeightBandLimit(bandRow: SpreadsheetCell[]): number | null {
   let lowestLimit: number | null = null;
 
   for (const cell of bandRow) {
     const label = String(cell ?? "");
     const normalizedLabel = normalizeText(label);
 
-    if (!normalizedLabel.includes("KG")) {
-      continue;
-    }
-
-    if (normalizedLabel.includes("ACIMA")) {
+    if (!normalizedLabel.includes("KG") || normalizedLabel.includes("ACIMA")) {
       continue;
     }
 
     const numbers = label.match(/\d+(?:[.,]\d+)?/g) ?? [];
-
     const values = numbers
       .map((number) => parseNumber(number))
       .filter((number): number is number => number !== null);
 
-    if (values.length === 0) {
-      continue;
-    }
+    if (values.length === 0) continue;
 
     const lowerLimit =
-      normalizedLabel.includes("ATE") || values.length === 1
-        ? 0
-        : values[0];
+      normalizedLabel.includes("ATE") || values.length === 1 ? 0 : values[0];
 
     if (
       lowerLimit !== undefined &&
@@ -460,27 +337,16 @@ function getParameterFromGeneralities(
 
   for (const row of rows) {
     const labelCell = normalizeText(row[1]);
-
-    if (!labelCell.includes(target)) {
-      continue;
-    }
+    if (!labelCell.includes(target)) continue;
 
     const value = row[4];
-
-    if (isPercent) {
-      return parsePercent(value, fallback);
-    }
-
-    return parseNumber(value) ?? fallback;
+    return isPercent ? parsePercent(value, fallback) : parseNumber(value) ?? fallback;
   }
 
   return fallback;
 }
 
-function findFeeColumn(
-  bandRow: SpreadsheetCell[],
-  terms: string[],
-): number {
+function findFeeColumn(bandRow: SpreadsheetCell[], terms: string[]): number {
   return findColumn(bandRow, terms.map(normalizeText));
 }
 
@@ -488,43 +354,20 @@ function readFeeValue(
   row: SpreadsheetCell[],
   bandRow: SpreadsheetCell[],
   terms: string[],
-): {
-  found: boolean;
-  included: boolean;
-  value: number;
-} {
+): { found: boolean; included: boolean; value: number } {
   const columnIndex = findFeeColumn(bandRow, terms);
-
-  if (columnIndex < 0) {
-    return {
-      found: false,
-      included: false,
-      value: 0,
-    };
-  }
+  if (columnIndex < 0) return { found: false, included: false, value: 0 };
 
   const rawValue = row[columnIndex];
-  const normalized = normalizeText(rawValue);
 
-  if (normalized.includes("INCLUSO")) {
-    return {
-      found: true,
-      included: true,
-      value: 0,
-    };
+  if (normalizeText(rawValue).includes("INCLUSO")) {
+    return { found: true, included: true, value: 0 };
   }
 
-  return {
-    found: true,
-    included: false,
-    value: parseNumber(rawValue) ?? 0,
-  };
+  return { found: true, included: false, value: parseNumber(rawValue) ?? 0 };
 }
 
-function getDestinationByOfficialCapital(
-  city: string,
-  uf: string,
-): string {
+function getDestinationByOfficialCapital(city: string, uf: string): string {
   const capitals: Record<string, string> = {
     AC: "RIO BRANCO",
     AL: "MACEIO",
@@ -570,95 +413,49 @@ function findCityDestination(
 ): string | null {
   const headerIndex = rows.findIndex((row) => {
     const normalized = row.map(normalizeText);
-
     return (
       cityColumnTerms.some((term) =>
-        normalized.some((cell) =>
-          cell.includes(normalizeText(term)),
-        ),
+        normalized.some((cell) => cell.includes(normalizeText(term))),
       ) &&
       ufColumnTerms.some((term) =>
-        normalized.some((cell) =>
-          cell.includes(normalizeText(term)),
-        ),
+        normalized.some((cell) => cell.includes(normalizeText(term))),
       )
     );
   });
 
-  if (headerIndex < 0) {
-    return null;
-  }
+  if (headerIndex < 0) return null;
 
   const header = rows[headerIndex];
+  const cityColumn = findColumn(header, cityColumnTerms.map(normalizeText));
+  const ufColumn = findColumn(header, ufColumnTerms.map(normalizeText));
+  const destinationColumn = findColumn(header, destinationColumnTerms.map(normalizeText));
 
-  const cityColumn = findColumn(
-    header,
-    cityColumnTerms.map(normalizeText),
-  );
-
-  const ufColumn = findColumn(
-    header,
-    ufColumnTerms.map(normalizeText),
-  );
-
-  const destinationColumn = findColumn(
-    header,
-    destinationColumnTerms.map(normalizeText),
-  );
-
-  if (
-    cityColumn < 0 ||
-    ufColumn < 0 ||
-    destinationColumn < 0
-  ) {
-    return null;
-  }
+  if (cityColumn < 0 || ufColumn < 0 || destinationColumn < 0) return null;
 
   const targetCity = normalizeText(city);
   const targetUf = uf.trim().toUpperCase();
 
-  for (
-    let index = headerIndex + 1;
-    index < rows.length;
-    index += 1
-  ) {
+  for (let index = headerIndex + 1; index < rows.length; index += 1) {
     const row = rows[index] ?? [];
 
     if (
       normalizeText(row[cityColumn]) === targetCity &&
       String(row[ufColumn] ?? "").trim().toUpperCase() === targetUf
     ) {
-      const value = String(row[destinationColumn] ?? "");
-
-      if (normalizeText(value).includes("CAPITAL")) {
-        return "Capital";
-      }
-
-      if (normalizeText(value).includes("INTERIOR")) {
-        return "Interior";
-      }
+      const value = normalizeText(row[destinationColumn]);
+      if (value.includes("CAPITAL")) return "Capital";
+      if (value.includes("INTERIOR")) return "Interior";
     }
   }
 
   return null;
 }
 
-function getVenkonDestination(
-  datasets: DatasetMap,
-  city: string,
-  uf: string,
-): string {
-  const rows = datasets.get("TABELA_VENKON_ABR") ?? [];
-
+function getVenkonDestination(datasets: DatasetMap, city: string, uf: string): string {
   const destination = findCityDestination(
-    rows,
-    city,
-    uf,
-    ["CIDADE"],
-    ["UF"],
-    ["LOCALIDADE SIMPLES"],
+    datasets.get("TABELA_VENKON_ABR") ?? [],
+    city, uf, ["CIDADE"], ["UF"], ["LOCALIDADE SIMPLES"],
   );
-
   return destination ?? getDestinationByOfficialCapital(city, uf);
 }
 
@@ -667,45 +464,25 @@ function getRteDestination(
   city: string,
   uf: string,
 ): string | null {
-  const rows = datasets.get("TABELA_RTE_PRAZOS") ?? [];
-
   return findCityDestination(
-    rows,
-    city,
-    uf,
-    ["MUNICIPIO DESTINO"],
-    ["UF DESTINO"],
-    ["POLO"],
+    datasets.get("TABELA_RTE_PRAZOS") ?? [],
+    city, uf, ["MUNICIPIO DESTINO"], ["UF DESTINO"], ["POLO"],
   );
 }
 
-function getAnegDestination(
-  datasets: DatasetMap,
-  city: string,
-  uf: string,
-): string {
-  const rows = datasets.get("TABELA_ANEG_CIDADES") ?? [];
-
+function getAnegDestination(datasets: DatasetMap, city: string, uf: string): string {
   const destination = findCityDestination(
-    rows,
-    city,
-    uf,
-    ["DESCRICAO MUNICIPIO"],
-    ["UF"],
-    ["DESCRICAO REGIAO"],
+    datasets.get("TABELA_ANEG_CIDADES") ?? [],
+    city, uf, ["DESCRICAO MUNICIPIO"], ["UF"], ["DESCRICAO REGIAO"],
   );
-
   return destination ?? getDestinationByOfficialCapital(city, uf);
 }
 
-function buildMaterialMap(
-  rows: SpreadsheetCell[][],
-): Map<string, MaterialInfo> {
+function buildMaterialMap(rows: SpreadsheetCell[][]): Map<string, MaterialInfo> {
   const map = new Map<string, MaterialInfo>();
 
   const headerIndex = rows.findIndex((row) => {
     const cells = row.map(normalizeText);
-
     return (
       cells.includes("MATERIAL") &&
       cells.includes("PESOUNITARIOKG") &&
@@ -713,34 +490,19 @@ function buildMaterialMap(
     );
   });
 
-  if (headerIndex < 0) {
-    return map;
-  }
+  if (headerIndex < 0) return map;
 
   const header = rows[headerIndex];
   const materialColumn = findColumn(header, ["MATERIAL"]);
   const weightColumn = findColumn(header, ["PESOUNITARIOKG"]);
   const cubageColumn = findColumn(header, ["CUBAGEMUNITARIA"]);
 
-  if (
-    materialColumn < 0 ||
-    weightColumn < 0 ||
-    cubageColumn < 0
-  ) {
-    return map;
-  }
+  if (materialColumn < 0 || weightColumn < 0 || cubageColumn < 0) return map;
 
-  for (
-    let index = headerIndex + 1;
-    index < rows.length;
-    index += 1
-  ) {
+  for (let index = headerIndex + 1; index < rows.length; index += 1) {
     const row = rows[index] ?? [];
     const material = normalizeMaterial(row[materialColumn]);
-
-    if (!material) {
-      continue;
-    }
+    if (!material) continue;
 
     map.set(material, {
       weightKg: parseNumber(row[weightColumn]),
@@ -751,17 +513,11 @@ function buildMaterialMap(
   return map;
 }
 
-function getShipmentType(
-  shipment: NormalizedShipment,
-): ShipmentType {
+function getShipmentType(shipment: NormalizedShipment): ShipmentType {
   const types = new Set<string>();
 
   for (const item of shipment.items) {
-    const deposit = String(
-      item.original.values["Depósito"] ?? "",
-    )
-      .trim()
-      .toUpperCase();
+    const deposit = String(item.original.values["Depósito"] ?? "").trim().toUpperCase();
 
     if (deposit === "B114" || deposit === "B413") {
       types.add("PRODUTO");
@@ -772,52 +528,24 @@ function getShipmentType(
     }
   }
 
-  if (types.size !== 1) {
-    return "MISTO";
-  }
+  if (types.size !== 1) return "MISTO";
 
   const [onlyType] = Array.from(types);
-
-  if (onlyType === "PRODUTO" || onlyType === "PECAS") {
-    return onlyType;
-  }
-
+  if (onlyType === "PRODUTO" || onlyType === "PECAS") return onlyType;
   return "NÃO IDENTIFICADO";
 }
 
-function getCommercialCategory(
-  shipmentType: ShipmentType,
-  description: string,
-): string {
-  if (shipmentType === "PECAS") {
-    return "PECAS";
-  }
+function getCommercialCategory(shipmentType: ShipmentType, description: string): string {
+  if (shipmentType === "PECAS") return "PECAS";
 
   const text = normalizeText(description);
-
   if (text.includes("CHILLER")) return "CHILLER";
   if (text.includes("FANCOIL")) return "FANCOIL";
   if (text.includes("PACKAGE")) return "PACKAGE";
   if (text.includes("PORTATIL")) return "PORTATEIS";
-
-  if (
-    text.includes("REFRIGERADOR") ||
-    text.includes("LAVAESECA")
-  ) {
-    return "REFRIGERADORES";
-  }
-
-  if (text.includes("FRIGOBAR") || text.includes("SMALLRR")) {
-    return "SMALL RR";
-  }
-
-  if (
-    text.includes("AQUECEDOR") ||
-    text.includes("HEATWATER")
-  ) {
-    return "HW";
-  }
-
+  if (text.includes("REFRIGERADOR") || text.includes("LAVAESECA")) return "REFRIGERADORES";
+  if (text.includes("FRIGOBAR") || text.includes("SMALLRR")) return "SMALL RR";
+  if (text.includes("AQUECEDOR") || text.includes("HEATWATER")) return "HW";
   return "GERAL";
 }
 
@@ -825,8 +553,6 @@ function getCarrierFromNameOrCode(
   name: string,
   code: string,
 ): FreightCarrier | "NÃO IDENTIFICADA" {
-  const normalizedCode = code.trim();
-
   const codeMap: Record<string, FreightCarrier> = {
     "81307": "Rodonaves",
     "81607": "Venkon",
@@ -837,26 +563,12 @@ function getCarrierFromNameOrCode(
     "80404": "ANEG",
   };
 
-  if (codeMap[normalizedCode]) {
-    return codeMap[normalizedCode];
-  }
+  const normalizedCode = code.trim();
+  if (codeMap[normalizedCode]) return codeMap[normalizedCode];
 
   const normalizedName = normalizeText(name);
-
-  if (
-    normalizedName.includes("RODONAVES") ||
-    normalizedName.includes("RTE")
-  ) {
-    return "Rodonaves";
-  }
-
-  if (
-    normalizedName.includes("VENKON") ||
-    normalizedName.includes("TMA")
-  ) {
-    return "Venkon";
-  }
-
+  if (normalizedName.includes("RODONAVES") || normalizedName.includes("RTE")) return "Rodonaves";
+  if (normalizedName.includes("VENKON") || normalizedName.includes("TMA")) return "Venkon";
   if (normalizedName.includes("FAVORITA")) return "Favorita";
   if (normalizedName.includes("RODOBRAS")) return "Rodobrás";
   if (normalizedName.includes("BRASILWEB")) return "Brasil Web";
@@ -866,14 +578,8 @@ function getCarrierFromNameOrCode(
   return "NÃO IDENTIFICADA";
 }
 
-function isHeavyPartsShipment(
-  realWeightKg: number,
-  cubicVolumeM3: number,
-): boolean {
-  return (
-    realWeightKg > 30 ||
-    cubicVolumeM3 * CUBAGE_FACTOR_DEFAULT > 30
-  );
+function isHeavyPartsShipment(realWeightKg: number, cubicVolumeM3: number): boolean {
+  return realWeightKg > 30 || cubicVolumeM3 * CUBAGE_FACTOR_DEFAULT > 30;
 }
 
 function staticEligibilityFallback(
@@ -887,63 +593,34 @@ function staticEligibilityFallback(
   if (shipmentType === "PRODUTO") {
     switch (carrier) {
       case "Venkon":
-        return [
-          "AL", "BA", "CE", "MA", "PB", "PE",
-          "PI", "RJ", "RN", "SE", "SP",
-        ].includes(uf);
-
+        return ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RJ", "RN", "SE", "SP"].includes(uf);
       case "Rodonaves":
-        return (
-          uf === "MG" ||
-          (uf === "SP" && destination === "Interior")
-        );
-
+        return uf === "MG" || (uf === "SP" && destination === "Interior");
       case "Brasil Web":
-        return (
-          ["ES", "MG"].includes(uf) ||
-          (uf === "SP" && destination === "Interior")
-        );
-
+        return ["ES", "MG"].includes(uf) || (uf === "SP" && destination === "Interior");
       case "Rodobrás":
         return ["PR", "RS", "SC"].includes(uf);
-
       case "ANEG":
         return ["PR", "RJ", "RS", "SP"].includes(uf);
-
       case "Favorita":
-        return [
-          "AC", "AM", "AP", "DF", "GO", "MS",
-          "MT", "PA", "RO", "RR", "TO",
-        ].includes(uf);
-
+        return ["AC", "AM", "AP", "DF", "GO", "MS", "MT", "PA", "RO", "RR", "TO"].includes(uf);
       case "Modular":
         return false;
     }
   }
 
   if (shipmentType === "PECAS") {
-    const heavy = isHeavyPartsShipment(
-      realWeightKg,
-      cubicVolumeM3,
-    );
-
-    if (!heavy) {
-      return false;
-    }
+    if (!isHeavyPartsShipment(realWeightKg, cubicVolumeM3)) return false;
 
     if (carrier === "Rodonaves") {
       return [
-        "AC", "AM", "AP", "DF", "ES", "GO",
-        "MG", "MS", "MT", "PA", "PR", "RJ",
-        "RO", "RR", "RS", "SC", "SP", "TO",
+        "AC", "AM", "AP", "DF", "ES", "GO", "MG", "MS", "MT",
+        "PA", "PR", "RJ", "RO", "RR", "RS", "SC", "SP", "TO",
       ].includes(uf);
     }
 
     if (carrier === "Modular") {
-      return [
-        "AL", "BA", "CE", "MA", "PB",
-        "PE", "PI", "RN", "SE",
-      ].includes(uf);
+      return ["AL", "BA", "CE", "MA", "PB", "PE", "PI", "RN", "SE"].includes(uf);
     }
   }
 
@@ -959,103 +636,52 @@ function isEligibleByMatrix(
   realWeightKg: number,
   cubicVolumeM3: number,
 ): boolean {
-  if (
-    shipmentType !== "PRODUTO" &&
-    shipmentType !== "PECAS"
-  ) {
-    return false;
-  }
+  if (shipmentType !== "PRODUTO" && shipmentType !== "PECAS") return false;
 
   if (
     shipmentType === "PECAS" &&
     (carrier === "Rodonaves" || carrier === "Modular") &&
     !isHeavyPartsShipment(realWeightKg, cubicVolumeM3)
-  ) {
-    return false;
-  }
+  ) return false;
 
-  if (
-    shipmentType === "PECAS" &&
-    !["Rodonaves", "Modular"].includes(carrier)
-  ) {
+  if (shipmentType === "PECAS" && !["Rodonaves", "Modular"].includes(carrier)) {
     return false;
   }
 
   const matrixKey: FreightSheetKey =
-    shipmentType === "PRODUTO"
-      ? "MATRIZ_UF_PRODUTO_ACABADO"
-      : "MATRIZ_UF_PECAS";
-
+    shipmentType === "PRODUTO" ? "MATRIZ_UF_PRODUTO_ACABADO" : "MATRIZ_UF_PECAS";
   const rows = datasets.get(matrixKey);
 
   if (!rows?.length) {
-    return staticEligibilityFallback(
-      carrier,
-      shipmentType,
-      uf,
-      destination,
-      realWeightKg,
-      cubicVolumeM3,
-    );
+    return staticEligibilityFallback(carrier, shipmentType, uf, destination, realWeightKg, cubicVolumeM3);
   }
 
   const headerIndex = rows.findIndex((row) => {
     const cells = row.map(normalizeText);
-
-    return (
-      cells.includes("UF") &&
-      cells.includes("ZONADETARIFA")
-    );
+    return cells.includes("UF") && cells.includes("ZONADETARIFA");
   });
 
   if (headerIndex < 0) {
-    return staticEligibilityFallback(
-      carrier,
-      shipmentType,
-      uf,
-      destination,
-      realWeightKg,
-      cubicVolumeM3,
-    );
+    return staticEligibilityFallback(carrier, shipmentType, uf, destination, realWeightKg, cubicVolumeM3);
   }
 
   const header = rows[headerIndex];
   const ufColumn = findColumn(header, ["UF"]);
   const destinationColumn = findColumn(header, ["ZONADETARIFA"]);
-  const carrierColumn = findColumn(header, [
-    normalizeText(carrier),
-  ]);
+  const carrierColumn = findColumn(header, [normalizeText(carrier)]);
 
-  if (
-    ufColumn < 0 ||
-    destinationColumn < 0 ||
-    carrierColumn < 0
-  ) {
-    return staticEligibilityFallback(
-      carrier,
-      shipmentType,
-      uf,
-      destination,
-      realWeightKg,
-      cubicVolumeM3,
-    );
+  if (ufColumn < 0 || destinationColumn < 0 || carrierColumn < 0) {
+    return staticEligibilityFallback(carrier, shipmentType, uf, destination, realWeightKg, cubicVolumeM3);
   }
 
   const targetUf = uf.trim().toUpperCase();
   const targetDestination = normalizeText(destination);
 
-  for (
-    let index = headerIndex + 1;
-    index < rows.length;
-    index += 1
-  ) {
+  for (let index = headerIndex + 1; index < rows.length; index += 1) {
     const row = rows[index] ?? [];
-
     if (
-      String(row[ufColumn] ?? "").trim().toUpperCase() ===
-        targetUf &&
-      normalizeText(row[destinationColumn]) ===
-        targetDestination
+      String(row[ufColumn] ?? "").trim().toUpperCase() === targetUf &&
+      normalizeText(row[destinationColumn]) === targetDestination
     ) {
       return normalizeText(row[carrierColumn]) === "X";
     }
@@ -1064,15 +690,10 @@ function isEligibleByMatrix(
   return false;
 }
 
-function findPercentColumn(
-  subHeader: SpreadsheetCell[],
-  shipmentType: ShipmentType,
-): number {
-  if (shipmentType === "PECAS") {
-    return findColumn(subHeader, ["PECAS"]);
-  }
-
-  return findColumn(subHeader, ["FRACIONADOGERAL"]);
+function findPercentColumn(subHeader: SpreadsheetCell[], shipmentType: ShipmentType): number {
+  return shipmentType === "PECAS"
+    ? findColumn(subHeader, ["PECAS"])
+    : findColumn(subHeader, ["FRACIONADOGERAL"]);
 }
 
 function quoteRte(
@@ -1084,105 +705,47 @@ function quoteRte(
   invoiceValue: number,
 ): QuoteResult {
   if (realWeightKg > 5000) {
-    return {
-      cost: null,
-      reason: "Fracionado Rodonaves limitado a 5.000 kg.",
-    };
+    return { cost: null, reason: "Fracionado Rodonaves limitado a 5.000 kg." };
   }
 
   const rows = datasets.get("TABELA_RODONAVES") ?? [];
   const table = findRouteTable(rows);
 
   if (!table) {
-    return {
-      cost: null,
-      reason: "Tabela Rodonaves não carregada ou sem cabeçalho.",
-    };
+    return { cost: null, reason: "Tabela Rodonaves não carregada ou sem cabeçalho." };
   }
 
   const route = findRoute(table, uf, destination);
-
-  if (!route) {
-    return {
-      cost: null,
-      reason: "Sem tarifa Rodonaves para a rota.",
-    };
-  }
+  if (!route) return { cost: null, reason: "Sem tarifa Rodonaves para a rota." };
 
   const subHeader = rows[table.headerIndex + 1] ?? [];
-
-  const percentColumn = findPercentColumn(
-    subHeader,
-    shipmentType,
-  );
-
-  // "Frete mínimo" normalizado resulta em FRETEMINIMO.
-  const minimumColumn = findColumn(
-    rows[table.headerIndex] ?? [],
-    ["FRETEMINIMO"],
-  );
+  const percentColumn = findPercentColumn(subHeader, shipmentType);
+  const minimumColumn = findColumn(rows[table.headerIndex] ?? [], ["FRETEMINIMO"]);
 
   if (percentColumn < 0) {
-    return {
-      cost: null,
-      reason:
-        "Coluna percentual Rodonaves não localizada para o tipo da remessa.",
-    };
+    return { cost: null, reason: "Coluna percentual Rodonaves não localizada para o tipo da remessa." };
   }
 
   if (minimumColumn < 0) {
-    return {
-      cost: null,
-      reason: "Coluna de frete mínimo Rodonaves não localizada.",
-    };
+    return { cost: null, reason: "Coluna de frete mínimo Rodonaves não localizada." };
   }
 
   const percent = parsePercent(route.row[percentColumn], 0);
   const minimum = parseNumber(route.row[minimumColumn]) ?? 0;
 
   if (percent <= 0 && minimum <= 0) {
-    return {
-      cost: null,
-      reason: "Tarifa Rodonaves sem valor aplicável.",
-    };
+    return { cost: null, reason: "Tarifa Rodonaves sem valor aplicável." };
   }
 
   const base = Math.max(invoiceValue * percent, minimum);
-
-  const gris = getParameterFromGeneralities(
-    rows,
-    "GRIS",
-    0.0026,
-    true,
-  );
-
-  const adValorem = getParameterFromGeneralities(
-    rows,
-    "SEGURO (ADV)",
-    0.0015,
-    true,
-  );
-
-  const toll = getParameterFromGeneralities(
-    rows,
-    "PEDAGIO FRACIONADO",
-    9.03,
-    false,
-  );
-
+  const gris = getParameterFromGeneralities(rows, "GRIS", 0.0026, true);
+  const adValorem = getParameterFromGeneralities(rows, "SEGURO (ADV)", 0.0015, true);
+  const toll = getParameterFromGeneralities(rows, "PEDAGIO FRACIONADO", 9.03, false);
   const tollCost = ceilHundreds(realWeightKg) * toll;
 
-  const cost =
-    base +
-    invoiceValue * gris +
-    invoiceValue * adValorem +
-    tollCost +
-    RTE_ISSUANCE_FEE;
-
   return {
-    cost: roundMoney(cost),
-    reason:
-      "Base percentual ou frete mínimo, GRIS, ADV, pedágio por peso real e emissão de R$ 26,50.",
+    cost: roundMoney(base + invoiceValue * gris + invoiceValue * adValorem + tollCost + RTE_ISSUANCE_FEE),
+    reason: "Base percentual ou frete mínimo, GRIS, ADV, pedágio por peso real e emissão de R$ 26,50.",
   };
 }
 
@@ -1199,184 +762,80 @@ function quoteWeightTable(
   const rows = datasets.get(datasetKey) ?? [];
   const table = findRouteTable(rows);
 
-  if (!table) {
-    return {
-      cost: null,
-      reason: `Tabela ${carrier} não carregada ou sem cabeçalho.`,
-    };
-  }
+  if (!table) return { cost: null, reason: `Tabela ${carrier} não carregada ou sem cabeçalho.` };
 
   const route = findRoute(table, uf, destination);
-
-  if (!route) {
-    return {
-      cost: null,
-      reason: `Sem tarifa ${carrier} para a rota.`,
-    };
-  }
+  if (!route) return { cost: null, reason: `Sem tarifa ${carrier} para a rota.` };
 
   const bandRow = rows[table.headerIndex + 1] ?? [];
   const factorDefault = carrier === "Brasil Web" ? 250 : 300;
+  let factor = getParameterFromGeneralities(rows, "FATOR DE CUBAGEM", factorDefault, false);
 
-  let factor = getParameterFromGeneralities(
-    rows,
-    "FATOR DE CUBAGEM",
-    factorDefault,
-    false,
-  );
+  if (factor < 10) factor = CUBAGE_FACTOR_DEFAULT;
 
-  if (factor < 10) {
-    factor = CUBAGE_FACTOR_DEFAULT;
-  }
-
-  const chargedWeight = Math.max(
-    realWeightKg,
-    cubicVolumeM3 * factor,
-  );
-
+  const chargedWeight = Math.max(realWeightKg, cubicVolumeM3 * factor);
   const band = findWeightBand(bandRow, chargedWeight);
 
   if (!band) {
     if (carrier === "Brasil Web") {
       const lowestLimit = findLowestWeightBandLimit(bandRow);
+      const formattedWeight = chargedWeight.toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
 
-      const formattedWeight = chargedWeight.toLocaleString(
-        "pt-BR",
-        {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        },
-      );
-
-      if (
-        lowestLimit !== null &&
-        chargedWeight < lowestLimit
-      ) {
-        const formattedLimit =
-          lowestLimit.toLocaleString("pt-BR");
-
+      if (lowestLimit !== null && chargedWeight < lowestLimit) {
         return {
           cost: null,
-          reason:
-            `Peso tarifário de ${formattedWeight} kg abaixo da ` +
-            `primeira faixa da tabela (${formattedLimit} kg). ` +
-            "Tarifa não definida no arquivo para esse peso.",
+          reason: `Peso tarifário de ${formattedWeight} kg abaixo da primeira faixa da tabela (${lowestLimit.toLocaleString("pt-BR")} kg). Tarifa não definida no arquivo para esse peso.`,
         };
       }
 
       return {
         cost: null,
-        reason:
-          `A tabela Brasil Web não contém uma faixa que inclua ` +
-          `${formattedWeight} kg tarifários. Confira os limites ` +
-          "das faixas no arquivo.",
+        reason: `A tabela Brasil Web não contém uma faixa que inclua ${formattedWeight} kg tarifários. Confira os limites das faixas no arquivo.`,
       };
     }
 
-    return {
-      cost: null,
-      reason:
-        `Sem faixa ${carrier} para ` +
-        `${chargedWeight.toFixed(2)} kg tarifários.`,
-    };
+    return { cost: null, reason: `Sem faixa ${carrier} para ${chargedWeight.toFixed(2)} kg tarifários.` };
   }
 
   let base = parseNumber(route.row[band.columnIndex]) ?? 0;
+  if (base <= 0) return { cost: null, reason: `Faixa ${carrier} sem tarifa para a rota.` };
+  if (band.isPerKgRate) base *= chargedWeight;
 
-  if (base <= 0) {
-    return {
-      cost: null,
-      reason: `Faixa ${carrier} sem tarifa para a rota.`,
-    };
-  }
-
-  if (band.isPerKgRate) {
-    base *= chargedWeight;
-  }
-
-  const adValoremFee = readFeeValue(
-    route.row,
-    bandRow,
-    ["ADVALOREM", "AD VALOREM"],
-  );
-
-  const grisFee = readFeeValue(
-    route.row,
-    bandRow,
-    ["GRIS"],
-  );
-
-  const tollFee = readFeeValue(
-    route.row,
-    bandRow,
-    ["PEDAGIO"],
-  );
+  const adValoremFee = readFeeValue(route.row, bandRow, ["ADVALOREM", "AD VALOREM"]);
+  const grisFee = readFeeValue(route.row, bandRow, ["GRIS"]);
+  const tollFee = readFeeValue(route.row, bandRow, ["PEDAGIO"]);
 
   let adValorem = adValoremFee.value;
   let gris = grisFee.value;
 
   if (adValorem <= 0) {
-    const fallback =
-      carrier === "Favorita"
-        ? 0.004
-        : carrier === "Rodobrás"
-          ? 0.002
-          : 0.0025;
-
-    adValorem = getParameterFromGeneralities(
-      rows,
-      "ADV",
-      fallback,
-      true,
-    );
+    const fallback = carrier === "Favorita" ? 0.004 : carrier === "Rodobrás" ? 0.002 : 0.0025;
+    adValorem = getParameterFromGeneralities(rows, "ADV", fallback, true);
   }
 
   if (gris <= 0) {
-    const fallback =
-      carrier === "Brasil Web" ? 0.0025 : 0.001;
-
-    gris = getParameterFromGeneralities(
-      rows,
-      "GRIS",
-      fallback,
-      true,
-    );
+    const fallback = carrier === "Brasil Web" ? 0.0025 : 0.001;
+    gris = getParameterFromGeneralities(rows, "GRIS", fallback, true);
   }
 
   let toll = tollFee.value;
 
   if (toll <= 0 && !tollFee.included) {
     if (carrier === "Rodobrás") {
-      toll = getParameterFromGeneralities(
-        rows,
-        "PEDAGIO",
-        4.9,
-        false,
-      );
+      toll = getParameterFromGeneralities(rows, "PEDAGIO", 4.9, false);
     } else if (carrier === "Brasil Web") {
-      toll = getParameterFromGeneralities(
-        rows,
-        "PEDAGIO",
-        4,
-        false,
-      );
+      toll = getParameterFromGeneralities(rows, "PEDAGIO", 4, false);
     }
   }
 
-  const tollCost =
-    toll > 0 && !tollFee.included
-      ? ceilHundreds(realWeightKg) * toll
-      : 0;
+  const tollCost = toll > 0 && !tollFee.included ? ceilHundreds(realWeightKg) * toll : 0;
 
   return {
-    cost: roundMoney(
-      base +
-        invoiceValue * adValorem +
-        invoiceValue * gris +
-        tollCost,
-    ),
-    reason:
-      `Faixa de peso com fator de cubagem ${factor} kg/m³.`,
+    cost: roundMoney(base + invoiceValue * adValorem + invoiceValue * gris + tollCost),
+    reason: `Faixa de peso com fator de cubagem ${factor} kg/m³.`,
   };
 }
 
@@ -1390,88 +849,33 @@ function quoteVenkon(
 ): QuoteResult {
   const rows = datasets.get("TABELA_VENKON") ?? [];
   const table = findRouteTable(rows);
-
-  if (!table) {
-    return {
-      cost: null,
-      reason: "Tabela Venkon não carregada ou sem cabeçalho.",
-    };
-  }
+  if (!table) return { cost: null, reason: "Tabela Venkon não carregada ou sem cabeçalho." };
 
   const destination = getVenkonDestination(datasets, city, uf);
   const route = findRoute(table, uf, destination);
-
-  if (!route) {
-    return {
-      cost: null,
-      reason: `Venkon sem tarifa para ${uf} / ${destination}.`,
-    };
-  }
+  if (!route) return { cost: null, reason: `Venkon sem tarifa para ${uf} / ${destination}.` };
 
   const bandRow = rows[table.headerIndex + 1] ?? [];
-
-  const chargedWeight = Math.max(
-    realWeightKg,
-    cubicVolumeM3 * CUBAGE_FACTOR_DEFAULT,
-  );
-
+  const chargedWeight = Math.max(realWeightKg, cubicVolumeM3 * CUBAGE_FACTOR_DEFAULT);
   const band = findWeightBand(bandRow, chargedWeight);
 
-  if (!band) {
-    return {
-      cost: null,
-      reason:
-        `Venkon sem faixa para ` +
-        `${chargedWeight.toFixed(2)} kg tarifários.`,
-    };
-  }
+  if (!band) return { cost: null, reason: `Venkon sem faixa para ${chargedWeight.toFixed(2)} kg tarifários.` };
 
   let base = parseNumber(route.row[band.columnIndex]) ?? 0;
+  if (base <= 0) return { cost: null, reason: "Tarifa Venkon zerada para a rota." };
+  if (band.isPerKgRate) base *= chargedWeight;
 
-  if (base <= 0) {
-    return {
-      cost: null,
-      reason: "Tarifa Venkon zerada para a rota.",
-    };
-  }
-
-  if (band.isPerKgRate) {
-    base *= chargedWeight;
-  }
-
-  const adValoremColumn = findFeeColumn(
-    bandRow,
-    ["ADVALOREM"],
-  );
-
+  const adValoremColumn = findFeeColumn(bandRow, ["ADVALOREM"]);
   const grisColumn = findFeeColumn(bandRow, ["GRIS"]);
   const tollColumn = findFeeColumn(bandRow, ["PEDAGIO"]);
 
-  const adValorem =
-    adValoremColumn >= 0
-      ? parsePercent(route.row[adValoremColumn], 0)
-      : 0;
-
-  const gris =
-    grisColumn >= 0
-      ? parsePercent(route.row[grisColumn], 0)
-      : 0;
-
-  const toll =
-    tollColumn >= 0
-      ? parseNumber(route.row[tollColumn]) ?? 0
-      : 0;
-
-  const tollCost =
-    toll > 0 ? ceilHundreds(chargedWeight) * toll : 0;
+  const adValorem = adValoremColumn >= 0 ? parsePercent(route.row[adValoremColumn], 0) : 0;
+  const gris = grisColumn >= 0 ? parsePercent(route.row[grisColumn], 0) : 0;
+  const toll = tollColumn >= 0 ? parseNumber(route.row[tollColumn]) ?? 0 : 0;
+  const tollCost = toll > 0 ? ceilHundreds(chargedWeight) * toll : 0;
 
   return {
-    cost: roundMoney(
-      base +
-        invoiceValue * adValorem +
-        invoiceValue * gris +
-        tollCost,
-    ),
+    cost: roundMoney(base + invoiceValue * adValorem + invoiceValue * gris + tollCost),
     reason: `Peso cobrado ${chargedWeight.toFixed(2)} kg.`,
   };
 }
@@ -1486,62 +890,23 @@ function quoteModular(
 ): QuoteResult {
   const rows = datasets.get("TABELA_MODULAR") ?? [];
   const table = findRouteTable(rows);
-
-  if (!table) {
-    return {
-      cost: null,
-      reason: "Tabela Modular não carregada ou sem cabeçalho.",
-    };
-  }
+  if (!table) return { cost: null, reason: "Tabela Modular não carregada ou sem cabeçalho." };
 
   const route = findRoute(table, uf, destination);
-
-  if (!route) {
-    return {
-      cost: null,
-      reason:
-        `Sem tarifa Modular para ${uf} / ${destination}.`,
-    };
-  }
+  if (!route) return { cost: null, reason: `Sem tarifa Modular para ${uf} / ${destination}.` };
 
   const subHeader = rows[table.headerIndex + 1] ?? [];
   const header = rows[table.headerIndex] ?? [];
-
-  // Mesma correção de grafia utilizada na Rodonaves.
   const minimumColumn = findColumn(header, ["FRETEMINIMO"]);
-
-  const minimum =
-    minimumColumn >= 0
-      ? parseNumber(route.row[minimumColumn]) ?? 0
-      : 0;
-
+  const minimum = minimumColumn >= 0 ? parseNumber(route.row[minimumColumn]) ?? 0 : 0;
   const categoryValues = new Map<string, number>();
 
   for (const item of shipment.items) {
-    const deposit = String(
-      item.original.values["Depósito"] ?? "",
-    )
-      .trim()
-      .toUpperCase();
-
-    const itemType =
-      deposit === "B130" || deposit === "B412"
-        ? "PECAS"
-        : shipmentType;
-
-    const description =
-      item.original.values["Denominação de item"] ?? "";
-
-    const category = getCommercialCategory(
-      itemType,
-      description,
-    );
-
-    categoryValues.set(
-      category,
-      (categoryValues.get(category) ?? 0) +
-        item.invoiceValue,
-    );
+    const deposit = String(item.original.values["Depósito"] ?? "").trim().toUpperCase();
+    const itemType = deposit === "B130" || deposit === "B412" ? "PECAS" : shipmentType;
+    const description = item.original.values["Denominação de item"] ?? "";
+    const category = getCommercialCategory(itemType, description);
+    categoryValues.set(category, (categoryValues.get(category) ?? 0) + item.invoiceValue);
   }
 
   const categoryColumns: Record<string, string[]> = {
@@ -1561,79 +926,46 @@ function quoteModular(
     const aliases = categoryColumns[category];
 
     if (!aliases) {
-      return {
-        cost: null,
-        reason:
-          "A Modular não tem tarifa específica para a " +
-          `categoria ${category}.`,
-      };
+      return { cost: null, reason: `A Modular não tem tarifa específica para a categoria ${category}.` };
     }
 
     const columnIndex = findColumn(subHeader, aliases);
-
-    if (columnIndex < 0) {
-      return {
-        cost: null,
-        reason:
-          `Coluna Modular não localizada para ${category}.`,
-      };
-    }
+    if (columnIndex < 0) return { cost: null, reason: `Coluna Modular não localizada para ${category}.` };
 
     const percent = parsePercent(route.row[columnIndex], 0);
-
-    if (percent <= 0) {
-      return {
-        cost: null,
-        reason: `Rota sem tarifa Modular para ${category}.`,
-      };
-    }
+    if (percent <= 0) return { cost: null, reason: `Rota sem tarifa Modular para ${category}.` };
 
     base += categoryInvoiceValue * percent;
   }
 
-  if (base <= 0) {
-    return {
-      cost: null,
-      reason: "Tarifa Modular sem valor aplicável.",
-    };
-  }
+  if (base <= 0) return { cost: null, reason: "Tarifa Modular sem valor aplicável." };
+  if (base < minimum) base = minimum;
 
-  if (base < minimum) {
-    base = minimum;
-  }
-
-  const gris = getParameterFromGeneralities(
-    rows,
-    "GRIS",
-    0.0037,
-    true,
-  );
-
-  const adValorem = getParameterFromGeneralities(
-    rows,
-    "SEGURO (ADV)",
-    0.0015,
-    true,
-  );
-
-  const toll = getParameterFromGeneralities(
-    rows,
-    "PEDAGIO FRACIONADO",
-    7.44,
-    false,
-  );
-
-  const total =
-    base +
-    shipment.invoiceValue * gris +
-    shipment.invoiceValue * adValorem +
-    ceilHundreds(realWeightKg) * toll;
+  const gris = getParameterFromGeneralities(rows, "GRIS", 0.0037, true);
+  const adValorem = getParameterFromGeneralities(rows, "SEGURO (ADV)", 0.0015, true);
+  const toll = getParameterFromGeneralities(rows, "PEDAGIO FRACIONADO", 7.44, false);
 
   return {
-    cost: roundMoney(total),
-    reason:
-      "Tarifa percentual por categoria, mínimo, GRIS, ADV e pedágio.",
+    cost: roundMoney(
+      base + shipment.invoiceValue * gris + shipment.invoiceValue * adValorem +
+      ceilHundreds(realWeightKg) * toll,
+    ),
+    reason: "Tarifa percentual por categoria, mínimo, GRIS, ADV e pedágio.",
   };
+}
+
+function parseAnegMoney(value: SpreadsheetCell | undefined): number | null {
+  if (typeof value !== "string") return parseNumber(value);
+
+  const amount = value.trim().replace(/^R\s*\$\s*:?\s*/i, "");
+
+  // Exemplo encontrado na tabela ANEG: "R$: 2,190,00".
+  if (/^\d{1,3}(?:,\d{3})+,\d{2}$/.test(amount)) {
+    const cents = amount.slice(-2);
+    return Number(amount.slice(0, -3).replace(/,/g, "") + "." + cents);
+  }
+
+  return parseNumber(amount);
 }
 
 function quoteAneg(
@@ -1647,78 +979,37 @@ function quoteAneg(
   const rows = datasets.get("TABELA_ANEG") ?? [];
   const table = findRouteTable(rows);
 
-  if (!table) {
-    return {
-      cost: null,
-      reason: "Tabela ANEG não carregada ou sem cabeçalho.",
-    };
-  }
+  if (!table) return { cost: null, reason: "Tabela ANEG não carregada ou sem cabeçalho." };
 
   const destination = getAnegDestination(datasets, city, uf);
   const route = findRoute(table, uf, destination);
 
-  if (!route) {
-    return {
-      cost: null,
-      reason: `Sem tarifa ANEG para ${uf} / ${destination}.`,
-    };
-  }
+  if (!route) return { cost: null, reason: `Sem tarifa ANEG para ${uf} / ${destination}.` };
 
   const subHeader = rows[table.headerIndex + 1] ?? [];
-
   const truckColumn = findColumn(subHeader, ["TRUCK"]);
-  const truckTollColumn = findColumn(
-    subHeader,
-    ["PEDAGIOTRUCK"],
-  );
-
+  const truckTollColumn = findColumn(subHeader, ["PEDAGIOTRUCK"]);
   const trailerColumn = findColumn(subHeader, ["CARRETA"]);
-  const trailerTollColumn = findColumn(
-    subHeader,
-    ["PEDAGIOCARRETA"],
-  );
+  const trailerTollColumn = findColumn(subHeader, ["PEDAGIOCARRETA"]);
 
-  const truckRateColumn =
-    truckColumn >= 0 ? truckColumn : 4;
+  const truckRateColumn = truckColumn >= 0 ? truckColumn : 4;
+  const truckTollRateColumn = truckTollColumn >= 0 ? truckTollColumn : 5;
+  const trailerRateColumn = trailerColumn >= 0 ? trailerColumn : 6;
+  const trailerTollRateColumn = trailerTollColumn >= 0 ? trailerTollColumn : 7;
 
-  const truckTollRateColumn =
-    truckTollColumn >= 0 ? truckTollColumn : 5;
+  const truckRate = parseAnegMoney(route.row[truckRateColumn]) ?? 0;
+  const truckToll = parseAnegMoney(route.row[truckTollRateColumn]) ?? 0;
+  const trailerRate = parseAnegMoney(route.row[trailerRateColumn]) ?? 0;
+  const trailerToll = parseAnegMoney(route.row[trailerTollRateColumn]) ?? 0;
 
-  const trailerRateColumn =
-    trailerColumn >= 0 ? trailerColumn : 6;
-
-  const trailerTollRateColumn =
-    trailerTollColumn >= 0 ? trailerTollColumn : 7;
-
-  const truckRate =
-    parseNumber(route.row[truckRateColumn]) ?? 0;
-
-  const truckToll =
-    parseNumber(route.row[truckTollRateColumn]) ?? 0;
-
-  const trailerRate =
-    parseNumber(route.row[trailerRateColumn]) ?? 0;
-
-  const trailerToll =
-    parseNumber(route.row[trailerTollRateColumn]) ?? 0;
-
-  const gris = getParameterFromGeneralities(
-    rows,
-    "GRIS",
-    ANEG_GRIS_DEFAULT,
-    true,
-  );
-
+  const gris = getParameterFromGeneralities(rows, "GRIS", ANEG_GRIS_DEFAULT, true);
   const adValorem = getParameterFromGeneralities(
-    rows,
-    "SEGURO - AD VALOREM",
-    ANEG_ADV_DEFAULT,
-    true,
+    rows, "SEGURO - AD VALOREM", ANEG_ADV_DEFAULT, true,
   );
+  const additionalInvoiceCost = invoiceValue * gris + invoiceValue * adValorem;
 
-  const additionalInvoiceCost =
-    invoiceValue * gris + invoiceValue * adValorem;
-
+  const options: string[] = [];
+  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   let truckCost = 0;
   let trailerCost = 0;
 
@@ -1729,9 +1020,8 @@ function quoteAneg(
       1,
     );
 
-    truckCost =
-      (truckRate + truckToll + 450) * truckCount +
-      additionalInvoiceCost;
+    truckCost = (truckRate + truckToll + 450) * truckCount + additionalInvoiceCost;
+    options.push(`Truck × ${truckCount} = ${currency.format(truckCost)}`);
   }
 
   if (trailerRate > 0) {
@@ -1741,29 +1031,22 @@ function quoteAneg(
       1,
     );
 
-    trailerCost =
-      (trailerRate + trailerToll + 580) * trailerCount +
-      additionalInvoiceCost;
+    trailerCost = (trailerRate + trailerToll + 580) * trailerCount + additionalInvoiceCost;
+    options.push(`Carreta × ${trailerCount} = ${currency.format(trailerCost)}`);
   }
 
   if (truckCost <= 0 && trailerCost <= 0) {
-    return {
-      cost: null,
-      reason: "Tarifa de lotação ANEG sem valor para a rota.",
-    };
+    return { cost: null, reason: "Tarifa de lotação ANEG sem valor para a rota." };
   }
 
-  const cost =
-    truckCost > 0 &&
-    (trailerCost <= 0 || truckCost <= trailerCost)
-      ? truckCost
-      : trailerCost;
+  const useTruck = truckCost > 0 && (trailerCost <= 0 || truckCost <= trailerCost);
+  const cost = useTruck ? truckCost : trailerCost;
+  const vehicle = useTruck ? "truck" : "carreta";
 
   return {
     cost: roundMoney(cost),
-    reason:
-      "Compara truck e carreta por capacidade; inclui " +
-      "pedágio, carregamento, GRIS e ADV.",
+    reason: options.join(" · ") +
+      `. Menor custo ANEG: ${vehicle}. Inclui pedágio, carregamento, GRIS e ADV.`,
   };
 }
 
@@ -1771,25 +1054,14 @@ function getCurrentCarrier(
   shipment: NormalizedShipment,
 ): FreightCarrier | "MÚLTIPLAS" | "NÃO IDENTIFICADA" {
   const carriers = shipment.items.map((item) =>
-    getCarrierFromNameOrCode(
-      item.original.values.Transportadora,
-      item.original.values.Código,
-    ),
+    getCarrierFromNameOrCode(item.original.values.Transportadora, item.original.values.Código),
   );
-
   const unique = Array.from(new Set(carriers));
-
-  if (unique.length > 1) {
-    return "MÚLTIPLAS";
-  }
-
+  if (unique.length > 1) return "MÚLTIPLAS";
   return unique[0] ?? "NÃO IDENTIFICADA";
 }
 
-function getShipmentMetrics(
-  shipment: NormalizedShipment,
-  materialMap: Map<string, MaterialInfo>,
-) {
+function getShipmentMetrics(shipment: NormalizedShipment, materialMap: Map<string, MaterialInfo>) {
   let realWeightKg = 0;
   let cubicVolumeM3 = 0;
   let missingWeightItems = 0;
@@ -1799,33 +1071,22 @@ function getShipmentMetrics(
     const material = normalizeMaterial(item.material);
     let info = materialMap.get(material);
 
-    if (!info) {
-      info = materialMap.get(
-        normalizeMaterialWithoutLeadingZeros(item.material),
-      );
-    }
-
-    const quantity = item.quantity;
+    if (!info) info = materialMap.get(normalizeMaterialWithoutLeadingZeros(item.material));
 
     if (!info || info.weightKg === null) {
       missingWeightItems += 1;
     } else {
-      realWeightKg += quantity * info.weightKg;
+      realWeightKg += item.quantity * info.weightKg;
     }
 
     if (!info || info.cubicVolumeM3 === null) {
       missingCubageItems += 1;
     } else {
-      cubicVolumeM3 += quantity * info.cubicVolumeM3;
+      cubicVolumeM3 += item.quantity * info.cubicVolumeM3;
     }
   }
 
-  return {
-    realWeightKg,
-    cubicVolumeM3,
-    missingWeightItems,
-    missingCubageItems,
-  };
+  return { realWeightKg, cubicVolumeM3, missingWeightItems, missingCubageItems };
 }
 
 function getCarrierQuote(
@@ -1842,171 +1103,58 @@ function getCarrierQuote(
   missingCubageItems: number,
 ): QuoteResult {
   const matrixEligible = isEligibleByMatrix(
-    datasets,
-    carrier,
-    shipmentType,
-    uf,
-    defaultDestination,
-    realWeightKg,
-    cubicVolumeM3,
+    datasets, carrier, shipmentType, uf, defaultDestination, realWeightKg, cubicVolumeM3,
   );
 
   if (!matrixEligible) {
-    return {
-      cost: null,
-      reason:
-        `Não elegível na matriz para ${shipmentType}, ` +
-        `${uf} / ${defaultDestination}.`,
-    };
+    return { cost: null, reason: `Não elegível na matriz para ${shipmentType}, ${uf} / ${defaultDestination}.` };
   }
 
   const hasMissingWeight = missingWeightItems > 0;
   const hasMissingCubage = missingCubageItems > 0;
 
   switch (carrier) {
-    case "Venkon":
-      if (hasMissingWeight || hasMissingCubage) {
-        return {
-          cost: null,
-          reason:
-            "Há item sem peso ou cubagem na base de materiais.",
-        };
-      }
-
-      return quoteVenkon(
-        datasets,
-        city,
-        uf,
-        realWeightKg,
-        cubicVolumeM3,
-        shipment.invoiceValue,
-      );
-
     case "Rodonaves": {
-      if (hasMissingWeight) {
-        return {
-          cost: null,
-          reason: "Há item sem peso na base de materiais.",
-        };
-      }
+      if (hasMissingWeight) return { cost: null, reason: "Há item sem peso na base de materiais." };
 
-      const destination = getRteDestination(
-        datasets,
-        city,
-        uf,
-      );
+      const destination = getRteDestination(datasets, city, uf);
+      if (!destination) return { cost: null, reason: "Cidade não localizada nos prazos Rodonaves." };
 
-      if (!destination) {
-        return {
-          cost: null,
-          reason: "Cidade não localizada nos prazos Rodonaves.",
-        };
-      }
-
-      return quoteRte(
-        datasets,
-        uf,
-        destination,
-        shipmentType,
-        realWeightKg,
-        shipment.invoiceValue,
-      );
+      return quoteRte(datasets, uf, destination, shipmentType, realWeightKg, shipment.invoiceValue);
     }
 
-    case "Favorita":
-      if (hasMissingWeight || hasMissingCubage) {
-        return {
-          cost: null,
-          reason:
-            "Há item sem peso ou cubagem na base de materiais.",
-        };
-      }
-
-      return quoteWeightTable(
-        datasets,
-        "TABELA_FAVORITA",
-        "Favorita",
-        uf,
-        defaultDestination,
-        realWeightKg,
-        cubicVolumeM3,
-        shipment.invoiceValue,
-      );
-
-    case "Rodobrás":
-      if (hasMissingWeight || hasMissingCubage) {
-        return {
-          cost: null,
-          reason:
-            "Há item sem peso ou cubagem na base de materiais.",
-        };
-      }
-
-      return quoteWeightTable(
-        datasets,
-        "TABELA_RODOBRAS",
-        "Rodobrás",
-        uf,
-        defaultDestination,
-        realWeightKg,
-        cubicVolumeM3,
-        shipment.invoiceValue,
-      );
-
-    case "Brasil Web":
-      if (hasMissingWeight || hasMissingCubage) {
-        return {
-          cost: null,
-          reason:
-            "Há item sem peso ou cubagem na base de materiais.",
-        };
-      }
-
-      return quoteWeightTable(
-        datasets,
-        "TABELA_BRASIL_WEB",
-        "Brasil Web",
-        uf,
-        defaultDestination,
-        realWeightKg,
-        cubicVolumeM3,
-        shipment.invoiceValue,
-      );
-
     case "Modular":
-      if (hasMissingWeight) {
-        return {
-          cost: null,
-          reason: "Há item sem peso na base de materiais.",
-        };
-      }
+      if (hasMissingWeight) return { cost: null, reason: "Há item sem peso na base de materiais." };
+      return quoteModular(datasets, uf, defaultDestination, shipment, shipmentType, realWeightKg);
 
-      return quoteModular(
-        datasets,
-        uf,
-        defaultDestination,
-        shipment,
-        shipmentType,
-        realWeightKg,
-      );
-
-    case "ANEG":
+    case "Venkon":
+    case "Favorita":
+    case "Rodobrás":
+    case "Brasil Web":
+    case "ANEG": {
       if (hasMissingWeight || hasMissingCubage) {
-        return {
-          cost: null,
-          reason:
-            "Há item sem peso ou cubagem na base de materiais.",
-        };
+        return { cost: null, reason: "Há item sem peso ou cubagem na base de materiais." };
       }
 
-      return quoteAneg(
-        datasets,
-        city,
-        uf,
-        realWeightKg,
-        cubicVolumeM3,
-        shipment.invoiceValue,
+      if (carrier === "Venkon") {
+        return quoteVenkon(datasets, city, uf, realWeightKg, cubicVolumeM3, shipment.invoiceValue);
+      }
+
+      if (carrier === "ANEG") {
+        return quoteAneg(datasets, city, uf, realWeightKg, cubicVolumeM3, shipment.invoiceValue);
+      }
+
+      const keys = {
+        Favorita: "TABELA_FAVORITA",
+        Rodobrás: "TABELA_RODOBRAS",
+        "Brasil Web": "TABELA_BRASIL_WEB",
+      } as const;
+
+      return quoteWeightTable(
+        datasets, keys[carrier], carrier, uf, defaultDestination,
+        realWeightKg, cubicVolumeM3, shipment.invoiceValue,
       );
+    }
   }
 }
 
@@ -2015,23 +1163,17 @@ export function calculateFreight(
   activeDatasets: FreightDatasetVersion[],
 ): FreightCalculationResult {
   if (shipments.length === 0) {
-    return {
-      success: false,
-      errors: ["Não há remessas para calcular."],
-    };
+    return { success: false, errors: ["Não há remessas para calcular."] };
   }
 
   const datasets = buildDatasetMap(activeDatasets);
-  const baseRows = datasets.get("BASE_MATERIAIS") ?? [];
-  const materialMap = buildMaterialMap(baseRows);
+  const materialMap = buildMaterialMap(datasets.get("BASE_MATERIAIS") ?? []);
 
   if (materialMap.size === 0) {
     return {
       success: false,
       errors: [
-        "A base de materiais ativa não foi encontrada ou não " +
-          "contém as colunas Material, Peso Unitário KG e " +
-          "Cubagem Unitária (m³).",
+        "A base de materiais ativa não foi encontrada ou não contém as colunas Material, Peso Unitário KG e Cubagem Unitária (m³).",
       ],
     };
   }
@@ -2041,76 +1183,34 @@ export function calculateFreight(
 
   for (const shipment of shipments) {
     const firstItem = shipment.items[0];
+    if (!firstItem) continue;
 
-    if (!firstItem) {
-      continue;
-    }
-
-    const uf = String(
-      firstItem.original.values.Região ?? "",
-    )
-      .trim()
-      .toUpperCase();
-
-    const city = String(
-      firstItem.original.values.Cidade ?? "",
-    ).trim();
-
+    const uf = String(firstItem.original.values.Região ?? "").trim().toUpperCase();
+    const city = String(firstItem.original.values.Cidade ?? "").trim();
     const shipmentType = getShipmentType(shipment);
-
-    const defaultDestination =
-      getDestinationByOfficialCapital(city, uf);
-
-    const metrics = getShipmentMetrics(
-      shipment,
-      materialMap,
-    );
-
+    const defaultDestination = getDestinationByOfficialCapital(city, uf);
+    const metrics = getShipmentMetrics(shipment, materialMap);
     const currentCarrier = getCurrentCarrier(shipment);
 
     if (metrics.missingWeightItems > 0) {
-      warnings.push(
-        `Remessa ${shipment.shipment}: ` +
-          `${metrics.missingWeightItems} item(ns) sem peso ` +
-          "cadastrado na base de materiais.",
-      );
+      warnings.push(`Remessa ${shipment.shipment}: ${metrics.missingWeightItems} item(ns) sem peso cadastrado na base de materiais.`);
     }
 
     if (metrics.missingCubageItems > 0) {
-      warnings.push(
-        `Remessa ${shipment.shipment}: ` +
-          `${metrics.missingCubageItems} item(ns) sem cubagem ` +
-          "cadastrada na base de materiais.",
-      );
+      warnings.push(`Remessa ${shipment.shipment}: ${metrics.missingCubageItems} item(ns) sem cubagem cadastrada na base de materiais.`);
     }
 
-    const quotes: FreightCarrierQuote[] =
-      FREIGHT_CARRIERS.map((carrier) => {
-        const quote = getCarrierQuote(
-          carrier,
-          datasets,
-          shipment,
-          shipmentType,
-          uf,
-          city,
-          defaultDestination,
-          metrics.realWeightKg,
-          metrics.cubicVolumeM3,
-          metrics.missingWeightItems,
-          metrics.missingCubageItems,
-        );
-
-        return {
-          carrier,
-          cost: quote.cost,
-          reason: quote.reason,
-        };
-      });
+    const quotes: FreightCarrierQuote[] = FREIGHT_CARRIERS.map((carrier) => {
+      const quote = getCarrierQuote(
+        carrier, datasets, shipment, shipmentType, uf, city, defaultDestination,
+        metrics.realWeightKg, metrics.cubicVolumeM3, metrics.missingWeightItems,
+        metrics.missingCubageItems,
+      );
+      return { carrier, cost: quote.cost, reason: quote.reason };
+    });
 
     const availableQuotes = quotes.filter(
-      (
-        quote,
-      ): quote is FreightCarrierQuote & { cost: number } =>
+      (quote): quote is FreightCarrierQuote & { cost: number } =>
         quote.cost !== null && quote.cost > 0,
     );
 
@@ -2124,18 +1224,9 @@ export function calculateFreight(
       }
     }
 
-    const currentQuote =
-      currentCarrier !== "MÚLTIPLAS" &&
-      currentCarrier !== "NÃO IDENTIFICADA"
-        ? quotes.find(
-            (quote) => quote.carrier === currentCarrier,
-          )
-        : undefined;
-
+    const currentQuote = quotes.find((quote) => quote.carrier === currentCarrier);
     const currentCost =
-      currentQuote?.cost !== null &&
-      currentQuote?.cost !== undefined &&
-      currentQuote.cost > 0
+      currentQuote?.cost !== null && currentQuote?.cost !== undefined && currentQuote.cost > 0
         ? currentQuote.cost
         : null;
 
@@ -2144,15 +1235,8 @@ export function calculateFreight(
 
     if (currentCost !== null && bestCost !== null) {
       potentialSavings = roundMoney(currentCost - bestCost);
-
-      if (potentialSavings < 0.01) {
-        potentialSavings = 0;
-      }
-
-      if (potentialSavings > 0) {
-        potentialSavingsPercent =
-          potentialSavings / currentCost;
-      }
+      if (potentialSavings < 0.01) potentialSavings = 0;
+      if (potentialSavings > 0) potentialSavingsPercent = potentialSavings / currentCost;
     }
 
     let status: string;
@@ -2161,10 +1245,7 @@ export function calculateFreight(
       status = "SEM OPÇÃO DE COTAÇÃO";
     } else if (currentCost === null) {
       status = "OPORTUNIDADE PENDENTE DE VALIDAÇÃO";
-    } else if (
-      potentialSavings > 0 &&
-      bestCarrier !== currentCarrier
-    ) {
+    } else if (potentialSavings > 0 && bestCarrier !== currentCarrier) {
       status = `SEGUIR COM ${bestCarrier}`;
     } else {
       status = `MANTER ${currentCarrier}`;
@@ -2178,10 +1259,7 @@ export function calculateFreight(
       shipmentType,
       quantity: shipment.quantity,
       invoiceValue: roundMoney(shipment.invoiceValue),
-      realWeightKg: metrics.realWeightKg,
-      cubicVolumeM3: metrics.cubicVolumeM3,
-      missingWeightItems: metrics.missingWeightItems,
-      missingCubageItems: metrics.missingCubageItems,
+      ...metrics,
       currentCarrier,
       currentCost,
       bestCarrier,
@@ -2193,9 +1271,5 @@ export function calculateFreight(
     });
   }
 
-  return {
-    success: true,
-    shipments: results,
-    warnings: Array.from(new Set(warnings)),
-  };
+  return { success: true, shipments: results, warnings: Array.from(new Set(warnings)) };
 }

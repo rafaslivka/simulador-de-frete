@@ -638,6 +638,14 @@ function isEligibleByMatrix(
 ): boolean {
   if (shipmentType !== "PRODUTO" && shipmentType !== "PECAS") return false;
 
+  // A lotação de peças usa as mesmas praças já cadastradas para a ANEG.
+  // O tipo da remessa permanece PECAS no resultado da simulação.
+  if (carrier === "ANEG" && shipmentType === "PECAS") {
+    return isEligibleByMatrix(
+      datasets, carrier, "PRODUTO", uf, destination, realWeightKg, cubicVolumeM3,
+    );
+  }
+
   if (
     shipmentType === "PECAS" &&
     (carrier === "Rodonaves" || carrier === "Modular") &&
